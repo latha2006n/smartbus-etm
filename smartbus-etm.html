@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartBus ETM</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-page: linear-gradient(180deg, #f3f6ff 0%, #eef2fb 60%, #e9eef9 100%);
+  --panel-bg: #ffffff;
+  --panel-bg-soft: #f7f9ff;
+  --panel-border: #dde3f5;
+  --text-primary: #1e2a4a;
+  --text-secondary: #64748b;
+  --text-tertiary: #94a0bd;
+
+  --free: #16a34a;
+  --free-bg: #dcfce7;
+  --free-border: #86efac;
+  --taken: #dc2626;
+  --taken-bg: #fee2e2;
+  --taken-border: #fca5a5;
+  --queued: #7c3aed;
+  --queued-bg: #ede9fe;
+  --queued-border: #c4b5fd;
+  --stand: #d97706;
+  --stand-bg: #fef3c7;
+  --stand-border: #fcd34d;
+  --accent: #2563eb;
+
+  --radius-md: 10px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg-page);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  padding: 32px 16px 60px;
+}
+
+.mono { font-family: 'Space Mono', monospace; }
+
+.page {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.header { text-align: center; margin-bottom: 4px; }
+
+.header .eyebrow {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.header h1 {
+  font-size: 25px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.header p {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.panel {
+  background: var(--panel-bg);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(37,99,235,0.06);
+}
+
+.panel-title {
+  font-family: 'Space Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 14px;
+}
+
+.stops-bar {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.stop-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+
+.stop-dot {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 2px solid var(--panel-border);
+  background: var(--panel-bg-soft);
+  font-family: 'Space Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  transition: all .3s ease;
+  flex-shrink: 0;
+}
+
+.stop-dot.passed {
+  background: #bfdbfe;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.stop-dot.current {
+  background: var(--accent);
+  border-color: #1d4ed8;
+  color: #fff;
+  box-shadow: 0 0 0 4px #bfdbfe;
+  transform: scale(1.1);
+}
+
+.stop-line {
+  flex: 1;
+  height: 3px;
+  background: var(--panel-border);
+  margin-top: 12px;
+  border-radius: 2px;
+}
+
+.stop-line.passed { background: #93c5fd; }
+
+.stop-name {
+  font-size: 9.5px;
+  color: var(--text-tertiary);
+  margin-top: 4px;
+  font-family: 'Space Mono', monospace;
+}
+
+.stop-name.current { color: var(--accent); font-weight: 700; }
+
+.bus-card { width: fit-content; max-width: 100%; margin: 0 auto; }
+
+.bus-shell {
+  position: relative;
+  background: linear-gradient(180deg, #f7f9ff 0%, #eef2fb 100%);
+  border: 1.5px solid var(--panel-border);
+  border-radius: var(--radius-xl) var(--radius-xl) var(--radius-md) var(--radius-md);
+  padding: 22px 16px 16px;
+  width: fit-content;
+  margin: 0 auto;
+}
+
+.bus-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.steering-wheel {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid var(--panel-border);
+  position: relative;
+}
+
+.steering-wheel::before, .steering-wheel::after {
+  content: '';
+  position: absolute;
+  background: var(--panel-border);
+}
+
+.steering-wheel::before { width: 100%; height: 2px; top: 50%; left: 0; transform: translateY(-50%); }
+.steering-wheel::after { height: 100%; width: 2px; left: 50%; top: 0; transform: translateX(-50%); }
+
+.bus-front-label {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  font-weight: 700;
+}
+
+.bus-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bus-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.seat-pair { display: flex; gap: 6px; }
+
+.aisle { width: 24px; flex-shrink: 0; display: flex; justify-content: center; }
+
+.aisle-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--panel-border); }
+
+.seat {
+  position: relative;
+  width: 46px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Space Mono', monospace;
+  transition: transform .2s cubic-bezier(.34,1.56,.64,1), box-shadow .2s ease, background .2s ease;
+}
+
+.seat.free { background: var(--free-bg); border-color: var(--free-border); color: var(--free); }
+.seat.taken { background: var(--taken-bg); border-color: var(--taken-border); color: var(--taken); }
+
+.seat.just-seated {
+  animation: seat-pop 0.45s cubic-bezier(.34,1.56,.64,1);
+  box-shadow: 0 0 0 3px rgba(220,38,38,0.15), 0 6px 14px rgba(220,38,38,0.25);
+}
+
+@keyframes seat-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.seat-id { font-size: 12.5px; font-weight: 700; line-height: 1; }
+.seat-sub { font-size: 8px; font-weight: 400; margin-top: 2px; opacity: 0.9; }
+
+.seat-queue-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  background: var(--queued);
+  color: #fff;
+  font-size: 7.5px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 5px;
+  box-shadow: 0 2px 5px rgba(124,58,237,0.4);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.legend-item { display: flex; align-items: center; gap: 6px; }
+
+.swatch { width: 13px; height: 13px; border-radius: 4px; border: 1.5px solid; }
+.swatch.free { background: var(--free-bg); border-color: var(--free-border); }
+.swatch.taken { background: var(--taken-bg); border-color: var(--taken-border); }
+.swatch.queued { background: var(--queued-bg); border-color: var(--queued-border); }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+
+.stat {
+  background: var(--panel-bg-soft);
+  border: 1.5px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.stat-val { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; }
+.stat-lbl { font-size: 9.5px; color: var(--text-tertiary); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+
+label {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  font-family: 'Space Mono', monospace;
+  display: block;
+  margin-bottom: 6px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+select {
+  width: 100%;
+  background: var(--panel-bg-soft);
+  border: 1.5px solid var(--panel-border);
+  color: var(--text-primary);
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+  outline: none;
+  transition: border-color .2s ease;
+}
+
+select:focus { border-color: var(--accent); }
+select:disabled { opacity: 0.5; }
+
+.btn {
+  border: none;
+  border-radius: 11px;
+  padding: 13px 14px;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  width: 100%;
+  margin-bottom: 8px;
+  transition: transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn:last-child { margin-bottom: 0; }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+
+.btn.primary { background: var(--accent); color: #fff; box-shadow: 0 6px 16px rgba(37,99,235,0.3); }
+.btn.primary:hover:not(:disabled) { background: #1d4ed8; transform: translateY(-2px); }
+
+.btn.go { background: var(--free); color: #fff; box-shadow: 0 6px 16px rgba(22,163,74,0.3); }
+.btn.go:hover:not(:disabled) { background: #15803d; transform: translateY(-2px); }
+
+.btn.ghost { background: #fef2f2; color: var(--taken); border: 1.5px solid var(--taken-border); box-shadow: none; }
+.btn.ghost:hover { background: #fee2e2; transform: translateY(-2px); }
+
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.tickets-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; padding-right: 2px; }
+.tickets-list::-webkit-scrollbar { width: 5px; }
+.tickets-list::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
+
+.ticket {
+  background: var(--panel-bg-soft);
+  border: 1.5px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  transition: border-color .3s ease, background .3s ease;
+}
+
+.ticket.imm { border-color: var(--free-border); background: var(--free-bg); }
+.ticket.fut { border-color: var(--queued-border); background: var(--queued-bg); }
+.ticket.stand { border-color: var(--taken-border); background: #fff5f5; }
+.ticket.active-now { border-color: #34d399; background: #ecfdf5; animation: ticket-flash 0.45s ease; }
+
+@keyframes ticket-flash {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+
+.t-seat { font-family: 'Space Mono', monospace; font-size: 21px; font-weight: 700; line-height: 1; min-width: 30px; text-align: center; }
+.t-seat.imm { color: var(--free); }
+.t-seat.fut { color: var(--queued); }
+.t-seat.stand { color: var(--taken); }
+
+.t-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.t-name { font-size: 12px; color: var(--text-primary); font-weight: 600; }
+.t-detail { font-size: 10px; color: var(--text-secondary); font-family: 'Space Mono', monospace; }
+
+.t-badge {
+  font-family: 'Space Mono', monospace;
+  font-size: 8px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  align-self: start;
+  white-space: nowrap;
+}
+.t-badge.imm { background: var(--free-bg); color: var(--free); }
+.t-badge.fut { background: var(--queued-bg); color: var(--queued); }
+.t-badge.stand { background: var(--taken-bg); color: var(--taken); }
+.t-badge.now { background: #d1fae5; color: #065f46; }
+
+.empty-tickets {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: center;
+  padding: 28px 10px;
+  line-height: 1.8;
+}
+
+.log {
+  background: var(--panel-bg-soft);
+  border: 1.5px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  max-height: 110px;
+  overflow-y: auto;
+  font-family: 'Space Mono', monospace;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+.log::-webkit-scrollbar { width: 5px; }
+.log::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
+
+.le { padding: 2px 0; line-height: 1.6; }
+.le.ok { color: var(--free); }
+.le.info { color: var(--queued); }
+.le.warn { color: var(--stand); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="header">
+    <div class="eyebrow mono">Electronic Ticketing Machine</div>
+    <h1>SmartBus ETM</h1>
+    <p>Multi-passenger predictive seat allocation</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Bus seat map</div>
+    <div id="stops-bar" class="stops-bar"></div>
+
+    <div class="bus-card">
+      <div class="bus-shell">
+        <div class="bus-front">
+          <div class="steering-wheel"></div>
+          <div class="bus-front-label mono">Front</div>
+        </div>
+        <div class="bus-rows" id="rows"></div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><span class="swatch free"></span>Free</div>
+      <div class="legend-item"><span class="swatch taken"></span>Occupied</div>
+      <div class="legend-item"><span class="swatch queued"></span>Booked ahead</div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Board passenger</div>
+    <div class="form-row">
+      <div>
+        <label>From stop</label>
+        <select id="board-stop"></select>
+      </div>
+      <div>
+        <label>Exit stop</label>
+        <select id="exit-stop"></select>
+      </div>
+    </div>
+    <button class="btn primary" id="boardBtn">⊕ Board &amp; allocate</button>
+    <button class="btn go" id="nextBtn">Next stop →</button>
+    <button class="btn ghost" id="resetBtn">↺ Reset journey</button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">ETM tickets — all passengers</div>
+    <div id="tickets-list" class="tickets-list">
+      <div class="empty-tickets">No passengers yet.<br>Board someone above.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">System log</div>
+    <div class="log mono" id="log">
+      <div class="le">System ready. Bus at stop A.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STOPS = ['A','B','C','D','E','F','G','H'];
+const N = STOPS.length;
+const TOTAL_SEATS = 16;
+let currentStop = 0, seats = [], passengers = [], pSerial = 1;
+
+const ROWS = [
+  [4, 3, 2, 1],
+  [5, 6, 7, 8],
+  [12, 11, 10, 9],
+  [13, 14, 15, 16]
+];
+
+function initSeats() {
+  seats = [];
+  for (let i = 0; i < TOTAL_SEATS; i++)
+    seats.push({ id: i + 1, status: 'free', occupant: null, exitStop: null, queue: [], justSeated: false });
+}
+
+function allocate(boardStop, exitStop) {
+  const freeSeat = seats.find(s => s.status === 'free');
+  if (freeSeat) return { seat: freeSeat, type: 'imm', freeAt: boardStop };
+  let best = null, bestFreeAt = 999;
+  seats.forEach(s => {
+    let lastExit = s.exitStop || 0;
+    s.queue.forEach(q => { if (q.exitStop > lastExit) lastExit = q.exitStop; });
+    if (lastExit > currentStop && lastExit < exitStop && lastExit < bestFreeAt) { best = s; bestFreeAt = lastExit; }
+  });
+  if (best) return { seat: best, type: 'fut', freeAt: bestFreeAt };
+  return null;
+}
+
+function boardPassenger() {
+  const boardStop = parseInt(document.getElementById('board-stop').value);
+  const exitStop = parseInt(document.getElementById('exit-stop').value);
+  if (exitStop <= boardStop) { addLog('Exit stop must be after board stop', 'warn'); return; }
+  const name = 'P' + String(pSerial++).padStart(2, '0');
+  const result = allocate(boardStop, exitStop);
+  let pax;
+  if (!result) {
+    pax = { name, boardStop, exitStop, seatId: null, type: 'stand', freeAt: null };
+    addLog(name + ' — no seat available (standing)', 'warn');
+  } else {
+    const { seat, type, freeAt } = result;
+    pax = { name, boardStop, exitStop, seatId: seat.id, type, freeAt };
+    if (type === 'imm') {
+      seat.status = 'taken'; seat.occupant = name; seat.exitStop = exitStop; seat.justSeated = true;
+      addLog(name + ' → Seat ' + seat.id + ' immediately', 'ok');
+    } else {
+      seat.queue.push({ name, boardStop: freeAt, exitStop, paxRef: pax });
+      addLog(name + ' → Seat ' + seat.id + ' from stop ' + STOPS[freeAt], 'info');
+    }
+  }
+  passengers.push(pax);
+  renderAll();
+}
+
+function nextStop() {
+  if (currentStop >= N - 1) { addLog('Final stop. Click Reset to restart.', 'warn'); return; }
+  currentStop++;
+  addLog('Arrived at stop ' + STOPS[currentStop]);
+  seats.forEach(s => {
+    if (s.status === 'taken' && s.exitStop === currentStop) {
+      addLog(s.occupant + ' alighted at ' + STOPS[currentStop], 'ok');
+      s.occupant = null; s.exitStop = null; s.status = 'free';
+      activateQueue(s);
+    }
+  });
+  seats.forEach(s => { if (s.status === 'free') activateQueue(s); });
+  renderAll();
+}
+
+function activateQueue(seat) {
+  if (!seat.queue.length) return;
+  const next = seat.queue.find(q => q.boardStop <= currentStop);
+  if (!next) return;
+  seat.queue.splice(seat.queue.indexOf(next), 1);
+  seat.status = 'taken'; seat.occupant = next.name; seat.exitStop = next.exitStop; seat.justSeated = true;
+  const pax = passengers.find(p => p.name === next.name);
+  if (pax) pax.type = 'active-now';
+  addLog(next.name + ' seated → Seat ' + seat.id, 'ok');
+}
+
+function resetJourney() {
+  currentStop = 0; pSerial = 1; passengers = [];
+  initSeats();
+  document.getElementById('log').innerHTML = '<div class="le">Journey reset. Bus back at stop A.</div>';
+  renderAll();
+}
+
+function renderStops() {
+  const bar = document.getElementById('stops-bar');
+  bar.innerHTML = '';
+  STOPS.forEach((s, i) => {
+    const node = document.createElement('div'); node.className = 'stop-node';
+    const dot = document.createElement('div');
+    dot.className = 'stop-dot ' + (i < currentStop ? 'passed' : i === currentStop ? 'current' : 'upcoming');
+    dot.textContent = s;
+    const name = document.createElement('div');
+    name.className = 'stop-name' + (i === currentStop ? ' current' : '');
+    name.textContent = i === currentStop ? 'now' : '';
+    node.appendChild(dot); node.appendChild(name); bar.appendChild(node);
+    if (i < N - 1) { const line = document.createElement('div'); line.className = 'stop-line' + (i < currentStop ? ' passed' : ''); bar.appendChild(line); }
+  });
+}
+
+function renderSeats() {
+  const rowsEl = document.getElementById('rows');
+  rowsEl.innerHTML = '';
+
+  ROWS.forEach(rowSeatIds => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'bus-row';
+
+    const left = document.createElement('div'); left.className = 'seat-pair';
+    const right = document.createElement('div'); right.className = 'seat-pair';
+
+    rowSeatIds.forEach((seatId, posInRow) => {
+      const s = seats[seatId - 1];
+      const el = buildSeatEl(s);
+      (posInRow < 2 ? left : right).appendChild(el);
+    });
+
+    const aisle = document.createElement('div'); aisle.className = 'aisle';
+    const dot = document.createElement('div'); dot.className = 'aisle-dot';
+    aisle.appendChild(dot);
+
+    rowEl.appendChild(left);
+    rowEl.appendChild(aisle);
+    rowEl.appendChild(right);
+    rowsEl.appendChild(rowEl);
+  });
+}
+
+function buildSeatEl(s) {
+  const el = document.createElement('div');
+  const qDepth = s.queue.length;
+  if (s.status === 'taken') {
+    el.className = 'seat taken' + (s.justSeated ? ' just-seated' : '');
+    el.innerHTML = `<span class="seat-id">${s.id}</span><span class="seat-sub">→${STOPS[s.exitStop]}</span>`;
+    if (qDepth > 0) {
+      const badge = document.createElement('span');
+      badge.className = 'seat-queue-badge mono';
+      badge.textContent = '+' + qDepth;
+      el.appendChild(badge);
+    }
+  } else {
+    el.className = 'seat free';
+    el.innerHTML = `<span class="seat-id">${s.id}</span><span class="seat-sub">free</span>`;
+  }
+  s.justSeated = false;
+  return el;
+}
+
+function renderTickets() {
+  const list = document.getElementById('tickets-list');
+  if (!passengers.length) { list.innerHTML = '<div class="empty-tickets">No passengers yet.<br>Board someone above.</div>'; return; }
+  list.innerHTML = '';
+  [...passengers].reverse().forEach(p => {
+    const t = document.createElement('div');
+    const cls = p.type === 'active-now' ? 'active-now' : p.type;
+    t.className = 'ticket ' + cls;
+    let seatDisplay, badgeText, detailText;
+    if (p.type === 'stand') { seatDisplay = '—'; badgeText = 'STANDING'; detailText = 'No seat available'; }
+    else if (p.type === 'imm') { seatDisplay = p.seatId; badgeText = 'NOW'; detailText = 'Seated immediately'; }
+    else if (p.type === 'fut') { seatDisplay = p.seatId; badgeText = 'FROM ' + STOPS[p.freeAt]; detailText = 'Wait until stop ' + STOPS[p.freeAt]; }
+    else { seatDisplay = p.seatId; badgeText = 'SEATED'; detailText = 'Now seated'; }
+    const seatCls = p.type === 'stand' ? 'stand' : p.type === 'fut' ? 'fut' : 'imm';
+    t.innerHTML = `
+      <div class="t-seat ${seatCls}">${seatDisplay}</div>
+      <div class="t-info">
+        <div class="t-name">${p.name}</div>
+        <div class="t-detail">${STOPS[p.boardStop]}→${STOPS[p.exitStop]} · ${detailText}</div>
+      </div>
+      <div class="t-badge ${p.type === 'active-now' ? 'now' : seatCls}">${badgeText}</div>
+    `;
+    list.appendChild(t);
+  });
+}
+
+function renderStats() {
+  const free = seats.filter(s => s.status === 'free').length;
+  const taken = seats.filter(s => s.status === 'taken').length;
+  const stand = passengers.filter(p => p.type === 'stand').length;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-val" style="color:var(--free)">${free}</div><div class="stat-lbl">Free</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--taken)">${taken}</div><div class="stat-lbl">Occupied</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--stand)">${stand}</div><div class="stat-lbl">Standing</div></div>
+  `;
+}
+
+function renderSelects() {
+  const bs = document.getElementById('board-stop');
+  const es = document.getElementById('exit-stop');
+  bs.innerHTML = STOPS.map((s, i) => `<option value="${i}"${i === currentStop ? ' selected' : ''} ${i !== currentStop ? 'disabled' : ''}>${s}</option>`).join('');
+  const curEv = parseInt(es.value) || currentStop + 2;
+  const newEv = Math.max(curEv, currentStop + 1);
+  es.innerHTML = STOPS.map((s, i) => `<option value="${i}"${i === newEv ? ' selected' : ''}${i <= currentStop ? ' disabled' : ''}>${s}</option>`).join('');
+}
+
+function addLog(msg, type = '') {
+  const log = document.getElementById('log');
+  const e = document.createElement('div'); e.className = 'le ' + type;
+  e.textContent = '[' + STOPS[currentStop] + '] ' + msg;
+  log.appendChild(e); log.scrollTop = log.scrollHeight;
+}
+
+function renderAll() { renderStops(); renderSeats(); renderTickets(); renderStats(); renderSelects(); }
+
+document.getElementById('boardBtn').addEventListener('click', boardPassenger);
+document.getElementById('nextBtn').addEventListener('click', nextStop);
+document.getElementById('resetBtn').addEventListener('click', resetJourney);
+
+initSeats(); renderAll();
+</script>
+
+</body>
+</html>
